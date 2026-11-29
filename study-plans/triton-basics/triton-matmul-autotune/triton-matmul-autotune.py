@@ -38,15 +38,14 @@ def matmul_autotune_kernel(
         a = tl.load(a_ptrs, mask=(off_m[:, None] < M) & mask[None, :], other=0.0)
         b = tl.load(b_ptrs, mask=mask[:, None] & (off_n[None, :] < N), other=0.0)
 
-        acc = tl.dot(a, b, acc, input_precision="ieee")
+        acc += tl.dot(a, b, input_precision="ieee")
 
         a_ptrs += BLOCK_K * stride_ak
         b_ptrs += BLOCK_K * stride_bk
 
-    c = acc.to(c_ptr.dtype.element_ty)
     c_ptrs = c_ptr + (off_m[:, None] * stride_cm + off_n[None, :] * stride_cn)
     c_mask = (off_m[:, None] < M) & (off_n[None, :] < N)
-    tl.store(c_ptrs, c, mask=c_mask)
+    tl.store(c_ptrs, acc, mask=c_mask)
 
 def solve(A: torch.Tensor, B: torch.Tensor, out: torch.Tensor) -> None:
     """Launch the autotuned matmul kernel: out = A @ B."""
